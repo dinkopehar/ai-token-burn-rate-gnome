@@ -1,0 +1,8 @@
+{
+  "uuid": "ai-token-burn-rate@pehar.dev",
+  "name": "AI Token Burn Rate",
+  "description": "Shows AI coding subscription limits, token use and estimated costs for Codex, Claude and Antigravity. Requires ccusage and tokscale. ccusage reads local logs and downloads model prices; tokscale reads your provider credentials and contacts provider services for subscription limits.",
+  "url": "https://github.com/dinkopehar/ai-token-burn-rate-gnome",
+  "settings-schema": "org.gnome.shell.extensions.ai-token-burn-rate",
+  "shell-version": ["45", "46", "47", "48", "49", "50", "51"]
+}
