@@ -1,4 +1,4 @@
-import {unpricedModels, burnRate, countdown, historySeries, historyStart, localDate, maxedUntil, money, peakUsage, providerQuotas, providerUsage, quotaLabel, readReport, tokens, usedText} from '../ai-token-burn-rate@pehar.dev/report.js';
+import {unpricedModels, burnRate, countdown, historySeries, historyStart, localDate, maxedUntil, money, peakUsage, providerQuotas, providerUsage, quotaLabel, readQuotas, readReport, tokens, usedText} from '../ai-token-burn-rate@pehar.dev/report.js';
 
 function equal(actual, expected) {
     if (actual !== expected)
@@ -22,6 +22,19 @@ equal(tokens(999999), '1.0M');
 equal(tokens(999999999), '1.0B');
 equal(tokens('5'), 'unavailable');
 const codex = {provider: 'Codex', account: {is_active: true}, metrics: []};
+equal(readQuotas([codex])[0], codex);
+const others = [null, {}, {provider: 'Devin', metrics: {}}, {provider: 'Devin', metrics: [{used_percent: 3}]}];
+equal(readQuotas([...others, codex]).length, 1);
+for (const metrics of [[null], {}, [{label: 42}], [{label: 'Weekly', used_percent: '50'}]]) {
+    let rejected = false;
+    try {
+        readQuotas([codex, {provider: 'Claude', metrics}]);
+    } catch (_) {
+        rejected = true;
+    }
+    equal(rejected, true);
+}
+
 const antigravityPools = [
     {provider: 'Antigravity', account: {id: 'gemini-models', label: 'Gemini Models', is_active: true}, metrics: []},
     {provider: 'Antigravity', account: {id: 'claude-and-gpt-models', label: 'Claude and GPT models', is_active: true}, metrics: []},

@@ -46,9 +46,23 @@ export function historySeries(daily, provider, date, days) {
     });
 }
 
-export function providerQuotas(data, provider) {
+// Reject malformed output before replacing the last usable quota snapshot.
+export function readQuotas(data) {
+    const validMetric = metric => typeof metric?.label === 'string' &&
+        (metric.used_percent == null || Number.isFinite(metric.used_percent)) &&
+        (metric.resets_at == null || typeof metric.resets_at === 'string');
+    const validEntry = entry => (entry.account?.label == null || typeof entry.account.label === 'string') &&
+        (entry.metrics == null || (Array.isArray(entry.metrics) && entry.metrics.every(validMetric)));
     if (!Array.isArray(data))
         throw new Error('Unexpected Tokscale output');
+    // Tokscale also reports providers not shown here. A bad entry there must not block these.
+    const shown = data.filter(entry => PROVIDERS.some(provider => provider.toLowerCase() === String(entry?.provider).toLowerCase()));
+    if (!shown.every(validEntry))
+        throw new Error('Unexpected Tokscale output');
+    return shown;
+}
+
+export function providerQuotas(data, provider) {
     // Antigravity's pool for Claude and GPT models is left out: only its Gemini limits are of interest.
     const matches = data.filter(entry => entry.provider?.toLowerCase() === provider.toLowerCase() &&
         entry.account?.id !== 'claude-and-gpt-models');

@@ -14,9 +14,6 @@ const success = await run('echo hello');
 equal(success.error, null);
 equal(success.stdout, 'hello\n');
 equal((await run('exit 3')).error.message, 'sh failed');
-// The background child keeps the pipe open after the shell is killed.
-equal((await run('sleep 5 & wait', 1)).error !== null, true);
-
 let missing = false;
 try {
     runCommand(['no-such-command-here'], () => {});
@@ -25,13 +22,29 @@ try {
 }
 equal(missing, true);
 
-let called = false;
-runCommand(['sleep', '5'], () => {
-    called = true;
-})();
-await new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, 300, () => {
+const delay = ms => new Promise(resolve => GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
     resolve();
     return GLib.SOURCE_REMOVE;
 }));
-equal(called, false);
+
+// A surviving child would write the marker after its wrapper was killed.
+const dir = GLib.dir_make_tmp('burn-rate-XXXXXX');
+const marker = `${dir}/survived`;
+const script = `(sleep 3; touch ${GLib.shell_quote(marker)}) & wait`;
+try {
+    let called = false;
+    const stop = runCommand(['sh', '-c', script], () => {
+        called = true;
+    });
+    await delay(200);
+    stop();
+    const timed = await run(script, 1);
+    equal(timed.error !== null, true);
+    await delay(3200);
+    equal(called, false);
+    equal(GLib.file_test(marker, GLib.FileTest.EXISTS), false);
+} finally {
+    GLib.unlink(marker);
+    GLib.rmdir(dir);
+}
 print('process tests passed');

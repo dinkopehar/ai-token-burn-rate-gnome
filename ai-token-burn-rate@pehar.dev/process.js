@@ -20,6 +20,15 @@ function searchPath() {
     ].join(':');
 }
 
+function findProgram(name, path) {
+    const program = path.split(':')
+        .map(dir => GLib.build_filenamev([dir, name]))
+        .find(file => GLib.file_test(file, GLib.FileTest.IS_EXECUTABLE));
+    if (!program)
+        throw new Error(`${name} not found`);
+    return program;
+}
+
 // Throws if the command can't start. Returns a function that stops it without calling onDone(error, stdout).
 export function runCommand(command, onDone, timeoutSeconds = TIMEOUT_SECONDS) {
     const path = searchPath();
@@ -27,17 +36,20 @@ export function runCommand(command, onDone, timeoutSeconds = TIMEOUT_SECONDS) {
         flags: Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE,
     });
     launcher.setenv('PATH', path, true);
-    // The launcher looks for the command on GNOME Shell's own PATH, not the one set above.
-    const program = path.split(':')
-        .map(dir => GLib.build_filenamev([dir, command[0]]))
-        .find(file => GLib.file_test(file, GLib.FileTest.IS_EXECUTABLE)) ?? command[0];
-    const process = launcher.spawnv([program, ...command.slice(1)]);
+    // The launcher looks for commands on GNOME Shell's own PATH, not the one set above.
+    const [program, setsid, killer] = [command[0], 'setsid', 'kill'].map(name => findProgram(name, path));
+
+    // Keep the group ID even if the wrapper exits while its children hold the pipes.
+    const process = launcher.spawnv([setsid, program, ...command.slice(1)]);
+    const group = process.get_identifier();
     const cancellable = new Gio.Cancellable();
     let stopped = false;
     // Cancelling also ends the wait when a child of a wrapper script keeps the pipe open.
     const kill = () => {
         cancellable.cancel();
-        process.force_exit();
+        process.force_exit(); // Also handles cancellation before setsid runs.
+        if (group)
+            Gio.Subprocess.new([killer, '-KILL', '--', `-${group}`], Gio.SubprocessFlags.STDERR_SILENCE);
     };
     let timeout = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, timeoutSeconds, () => {
         timeout = null;
@@ -52,6 +64,7 @@ export function runCommand(command, onDone, timeoutSeconds = TIMEOUT_SECONDS) {
     process.communicate_utf8_async(null, cancellable, (_, result) => {
         if (stopped)
             return;
+        stopped = true;
         clearTimer();
         let stdout;
         try {
@@ -65,6 +78,8 @@ export function runCommand(command, onDone, timeoutSeconds = TIMEOUT_SECONDS) {
         onDone(null, stdout);
     });
     return () => {
+        if (stopped)
+            return;
         stopped = true;
         clearTimer();
         kill();

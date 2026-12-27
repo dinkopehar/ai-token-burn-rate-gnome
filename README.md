@@ -38,6 +38,8 @@
 > [!IMPORTANT]
 > Install **ccusage** and **Tokscale** before the extension. It gets all its data from them and doesn't install them for you.
 
+It also uses `setsid` and `kill`, which most Linux systems already include, to stop those tools and anything they started.
+
 **1. Install the required tools** (needs [Node.js](https://nodejs.org))
 
 ```sh

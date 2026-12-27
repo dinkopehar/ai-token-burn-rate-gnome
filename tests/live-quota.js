@@ -1,12 +1,12 @@
 import Gio from 'gi://Gio';
-import {providerQuotas, usedText} from '../ai-token-burn-rate@pehar.dev/report.js';
+import {providerQuotas, readQuotas, usedText} from '../ai-token-burn-rate@pehar.dev/report.js';
 
 const process = Gio.Subprocess.new(['tokscale', 'usage', '--json'],
     Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
 const [, stdout] = process.communicate_utf8(null, null);
 if (!process.get_successful())
     throw new Error('Tokscale quota request failed');
-const data = JSON.parse(stdout);
+const data = readQuotas(JSON.parse(stdout));
 for (const provider of ['Codex', 'Claude', 'Antigravity']) {
     const quotas = providerQuotas(data, provider);
     if (!quotas.length || !quotas.some(quota => Array.isArray(quota.metrics) && quota.metrics.length))

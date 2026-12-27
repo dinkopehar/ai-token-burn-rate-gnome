@@ -11,7 +11,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {PROVIDERS, countdown, historyStart, localDate, maxedUntil, money, peakUsage, providerQuotas, quotaLabel, readReport, usedText} from './report.js';
+import {PROVIDERS, countdown, historyStart, localDate, maxedUntil, money, peakUsage, providerQuotas, quotaLabel, readQuotas, readReport, usedText} from './report.js';
 import {limitBar, limitColor} from './bar.js';
 import {runCommand} from './process.js';
 import {usageActors} from './usage.js';
@@ -126,11 +126,7 @@ export default class AITokenBurnRateExtension extends Extension {
             'ccusage', 'daily', '--json', '--by-agent', '--sections', 'daily,monthly',
             '--since', historyStart(new Date(), this._settings.get_int('chart-days')),
         ], data => readReport(data, new Date()));
-        this._load(this._quota, ['tokscale', 'usage', '--json'], data => {
-            // Throws on output it can't read.
-            providerQuotas(data, 'Codex');
-            return data;
-        });
+        this._load(this._quota, ['tokscale', 'usage', '--json'], readQuotas);
     }
 
     _load(source, command, parse) {
