@@ -1,3 +1,6 @@
+// SPDX-FileCopyrightText: 2026 Dinko Pehar
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 import St from 'gi://St';
@@ -8,14 +11,16 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import {countdown, historyStart, localDate, maxedUntil, money, peakUsage, providerQuotas, quotaLabel, readReport, usedText} from './report.js';
-import {limitBar} from './bar.js';
+import {PROVIDERS, countdown, historyStart, localDate, maxedUntil, money, peakUsage, providerQuotas, quotaLabel, readReport, usedText} from './report.js';
+import {limitBar, limitColor} from './bar.js';
+import {runCommand} from './process.js';
 import {usageActors} from './usage.js';
 
-const PROVIDERS = ['Codex', 'Claude', 'Antigravity'];
 const REFRESH_SECONDS = 300;
-const TIMEOUT_SECONDS = 60;
 const ICON_COLORS = {Codex: '#10a37f', Claude: '#d97757', Antigravity: '#4285f4'};
+
+// What one command last returned. `stop` is set while the command runs.
+const newSource = () => ({data: null, error: null, updated: null, stop: null});
 
 export default class AITokenBurnRateExtension extends Extension {
     enable() {
@@ -24,16 +29,14 @@ export default class AITokenBurnRateExtension extends Extension {
         this._settings = this.getSettings();
         this._settingsId = this._settings.connect('changed', (_, key) => {
             // A longer chart needs older data than the last report holds.
-            if (key === 'chart-days')
+            if (key === 'chart-days') {
+                this._stop(this._report);
                 this._refresh();
+            }
             this._render();
         });
-        this._processes = {};
-        this._report = null;
-        this._quotas = null;
-        this._reportError = null;
-        this._quotaError = null;
-        this._updated = {};
+        this._report = newSource();
+        this._quota = newSource();
         this._contentActors = [];
         this._button = new PanelMenu.Button(0.0, 'AI Token Burn Rate', false);
         this._panel = new St.BoxLayout({style_class: 'panel-status-menu-box'});
@@ -65,36 +68,31 @@ export default class AITokenBurnRateExtension extends Extension {
         this._settings.disconnect(this._settingsId);
         this._settings = null;
         this._settingsId = null;
-        for (const kind of Object.keys(this._processes))
-            this._stop(kind);
+        this._stop(this._report);
+        this._stop(this._quota);
         this._button.destroy();
         this._button = null;
         this._panel = null;
         this._refreshedAt = null;
         this._contentActors = null;
-        this._processes = null;
         this._report = null;
-        this._quotas = null;
-        this._reportError = null;
-        this._quotaError = null;
-        this._updated = null;
+        this._quota = null;
         this._selected = null;
         this._metric = null;
     }
 
-    _stop(kind) {
-        const {process, cancellable, timeout} = this._processes[kind];
-        delete this._processes[kind];
-        if (timeout)
-            GLib.source_remove(timeout);
-        cancellable.cancel();
-        process.force_exit();
+    _stop(source) {
+        source.stop?.();
+        source.stop = null;
+    }
+
+    _add(actor) {
+        this._contentActors.push(actor);
+        this._button.menu.box.add_child(actor);
     }
 
     _item(text) {
-        const label = new St.Label({text, style: 'padding: 4px 12px;'});
-        this._contentActors.push(label);
-        this._button.menu.box.add_child(label);
+        this._add(new St.Label({text, style: 'padding: 4px 12px;'}));
     }
 
     _separator() {
@@ -119,77 +117,41 @@ export default class AITokenBurnRateExtension extends Extension {
             });
             box.add_child(tab);
         }
-        this._contentActors.push(box);
-        this._button.menu.box.add_child(box);
+        this._add(box);
     }
 
     _refresh() {
         this._refreshedAt = Date.now();
-        this._run('report', [
+        this._load(this._report, [
             'ccusage', 'daily', '--json', '--by-agent', '--sections', 'daily,monthly',
             '--since', historyStart(new Date(), this._settings.get_int('chart-days')),
-        ]);
-        this._run('quota', ['tokscale', 'usage', '--json']);
+        ], data => readReport(data, new Date()));
+        this._load(this._quota, ['tokscale', 'usage', '--json'], data => {
+            // Throws on output it can't read.
+            providerQuotas(data, 'Codex');
+            return data;
+        });
     }
 
-    _run(kind, command) {
-        if (this._processes[kind])
+    _load(source, command, parse) {
+        if (source.stop)
             return;
-        const home = GLib.get_home_dir();
-        const path = [
-            `${home}/.local/share/mise/shims`,
-            `${home}/.local/share/mise/installs/npm-ccusage/latest/node_modules/.bin`,
-            `${home}/.local/share/mise/installs/npm-tokscale/latest/node_modules/.bin`,
-            `${home}/.local/share/mise/installs/node/latest/bin`,
-            `${home}/.local/bin`,
-            GLib.getenv('PATH') || '/usr/local/bin:/usr/bin:/bin',
-        ].join(':');
         try {
-            const launcher = new Gio.SubprocessLauncher({
-                flags: Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE,
-            });
-            launcher.setenv('PATH', path, true);
-            // The launcher looks for the command on GNOME Shell's own PATH, not the one set above.
-            const program = path.split(':')
-                .map(dir => GLib.build_filenamev([dir, command[0]]))
-                .find(file => GLib.file_test(file, GLib.FileTest.IS_EXECUTABLE)) ?? command[0];
-            const process = launcher.spawnv([program, ...command.slice(1)]);
-            const running = {process, cancellable: new Gio.Cancellable(), timeout: null};
-            this._processes[kind] = running;
-            // Cancelling also ends the wait when a child of a wrapper script keeps the pipe open.
-            running.timeout = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, TIMEOUT_SECONDS, () => {
-                running.timeout = null;
-                running.cancellable.cancel();
-                process.force_exit();
-                return GLib.SOURCE_REMOVE;
-            });
-            process.communicate_utf8_async(null, running.cancellable, (proc, result) => {
-                if (this._processes?.[kind] !== running)
-                    return;
-                if (running.timeout)
-                    GLib.source_remove(running.timeout);
-                delete this._processes[kind];
+            source.stop = runCommand(command, (error, stdout) => {
+                source.stop = null;
                 try {
-                    const [, stdout] = proc.communicate_utf8_finish(result);
-                    if (!proc.get_successful())
-                        throw new Error(`${command[0]} failed`);
-                    const data = JSON.parse(stdout);
-                    if (kind === 'report') {
-                        this._report = readReport(data, new Date());
-                        this._reportError = null;
-                    } else {
-                        providerQuotas(data, 'Codex');
-                        this._quotas = data;
-                        this._quotaError = null;
-                    }
-                    this._updated[kind] = new Date();
+                    if (error)
+                        throw error;
+                    source.data = parse(JSON.parse(stdout));
+                    source.error = null;
+                    source.updated = new Date();
                 } catch (_) {
-                    this[`_${kind}Error`] = `${command[0]} could not load data`;
+                    source.error = `${command[0]} could not load data`;
                 }
                 this._render();
             });
         } catch (_) {
-            this[`_${kind}Error`] = `${command[0]} could not be started`;
+            source.error = `${command[0]} could not be started`;
             this._render();
         }
     }
@@ -201,22 +163,24 @@ export default class AITokenBurnRateExtension extends Extension {
     _renderPanel() {
         this._panel.destroy_all_children();
         const now = new Date();
-        const providers = this._providers();
-        for (const provider of providers) {
-            const peak = this._quotas ? peakUsage(this._quotas, [provider], now) : null;
-            const until = this._quotas ? maxedUntil(this._quotas, [provider], now) : null;
+        const {data: quotas} = this._quota;
+        const {data: report} = this._report;
+        for (const provider of this._providers()) {
+            const peak = quotas ? peakUsage(quotas, [provider], now) : null;
+            const until = quotas ? maxedUntil(quotas, [provider], now) : null;
             const text = until ? countdown(until - now) : peak === null ? '–' : `${peak.toFixed(0)}%`;
             const label = this._settings.get_string('panel-label');
+            const color = limitColor(peak);
             if (label !== 'names')
                 this._panel.add_child(this._icon(provider, 'system-status-icon'));
             this._panel.add_child(new St.Label({
                 text: label === 'icons' ? text : `${provider} ${text}`,
                 y_align: Clutter.ActorAlign.CENTER,
-                style: `margin-right: 6px;${peak >= 95 ? ' color: #ff6b6b;' : peak >= 80 ? ' color: #e5a03b;' : ''}`,
+                style: `margin-right: 6px;${color ? ` color: ${color};` : ''}`,
             }));
         }
         if (this._settings.get_boolean('show-cost')) {
-            const cost = this._report ? money(this._report.today ? this._report.today.totalCost : 0) : '…';
+            const cost = report ? money(report.today ? report.today.totalCost : 0) : '…';
             this._panel.add_child(new St.Label({text: cost, y_align: Clutter.ActorAlign.CENTER}));
         }
         // With everything switched off the menu still needs something to click.
@@ -233,21 +197,20 @@ export default class AITokenBurnRateExtension extends Extension {
         return icon;
     }
 
-    _error(kind, message) {
-        if (!message)
+    _error({data, error, updated}) {
+        if (!error)
             return;
-        this._item(message);
-        const data = kind === 'quota' ? this._quotas : this._report;
+        this._item(error);
         if (data)
-            this._item(`Showing data from ${this._updated[kind].toLocaleString()}`);
+            this._item(`Showing data from ${updated.toLocaleString()}`);
     }
 
     _render() {
         if (!this._button)
             return;
         // A report kept from an earlier day would show the wrong "today".
-        if (this._report && localDate(this._updated.report) !== localDate(new Date()))
-            this._report = null;
+        if (this._report.data && localDate(this._report.updated) !== localDate(new Date()))
+            this._report.data = null;
         this._renderPanel();
         for (const actor of this._contentActors)
             actor.destroy();
@@ -279,59 +242,54 @@ export default class AITokenBurnRateExtension extends Extension {
         const row = new St.BoxLayout({x_expand: true, style: 'spacing: 16px; padding: 4px 12px 0px;'});
         row.add_child(new St.Label({text: `${indent}${quotaLabel(metric.label)}`, x_expand: true}));
         row.add_child(new St.Label({text: usedText(metric.used_percent)}));
-        this._contentActors.push(row);
-        this._button.menu.box.add_child(row);
-        if (Number.isFinite(metric.used_percent)) {
-            const bar = limitBar(metric.used_percent);
-            this._contentActors.push(bar);
-            this._button.menu.box.add_child(bar);
-        }
+        this._add(row);
+        if (Number.isFinite(metric.used_percent))
+            this._add(limitBar(metric.used_percent));
         const reset = new Date(metric.resets_at);
         if (metric.resets_at && reset > now)
             this._item(`${indent}Resets in ${countdown(reset - now)}`);
     }
 
     _quotaSection() {
-        const quotas = this._quotas && providerQuotas(this._quotas, this._selected);
-        this._error('quota', this._quotaError);
-        if (this._quotaError && !this._quotas) {
-            // Nothing to show besides the error.
-        } else if (this._quotas && !quotas.length) {
-            this._item('Quota unavailable. Check login and tokscale usage.');
-        } else if (!quotas) {
-            this._item('Loading subscription usage…');
-        } else if (!quotas.some(entry => entry.metrics?.length)) {
-            this._item('No subscription limits reported.');
-        } else {
-            for (const entry of quotas) {
-                const label = entry.account?.label;
-                const indent = label ? '  ' : '';
-                if (label)
-                    this._item(label);
-                for (const metric of entry.metrics ?? [])
-                    this._limit(metric, indent);
-            }
-            if (quotas.some(entry => entry.freshness?.stale))
-                this._item('Quota data is stale.');
+        this._error(this._quota);
+        if (!this._quota.data) {
+            if (!this._quota.error)
+                this._item('Loading subscription usage…');
+            return;
         }
-
+        const quotas = providerQuotas(this._quota.data, this._selected);
+        if (!quotas.length) {
+            this._item('Quota unavailable. Check login and tokscale usage.');
+            return;
+        }
+        if (!quotas.some(entry => entry.metrics?.length)) {
+            this._item('No subscription limits reported.');
+            return;
+        }
+        for (const entry of quotas) {
+            const label = entry.account?.label;
+            const indent = label ? '  ' : '';
+            if (label)
+                this._item(label);
+            for (const metric of entry.metrics ?? [])
+                this._limit(metric, indent);
+        }
+        if (quotas.some(entry => entry.freshness?.stale))
+            this._item('Quota data is stale.');
     }
 
     _usageSection() {
-        this._error('report', this._reportError);
-        if (!this._report) {
-            if (!this._reportError)
+        this._error(this._report);
+        if (!this._report.data) {
+            if (!this._report.error)
                 this._item('Loading local usage…');
-        } else {
-            const actors = usageActors(this._report, this._selected, this._metric, this._settings.get_int('chart-days'), metric => {
-                this._metric = metric;
-                this._render();
-            }, new Date());
-            for (const actor of actors) {
-                this._contentActors.push(actor);
-                this._button.menu.box.add_child(actor);
-            }
-            this._item('Estimates from list prices · not a bill');
+            return;
         }
+        const actors = usageActors(this._report.data, this._selected, this._metric, this._settings.get_int('chart-days'), metric => {
+            this._metric = metric;
+            this._render();
+        }, new Date());
+        actors.forEach(actor => this._add(actor));
+        this._item('Estimates from list prices · not a bill');
     }
 }

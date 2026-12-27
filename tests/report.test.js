@@ -1,4 +1,4 @@
-import {unpricedModels, burnRate, countdown, historySeries, historyStart, localDate, maxedUntil, money, peakUsage, providerQuota, providerQuotas, providerUsage, quotaLabel, readReport, tokens, usedText} from '../ai-token-burn-rate@pehar.dev/report.js';
+import {unpricedModels, burnRate, countdown, historySeries, historyStart, localDate, maxedUntil, money, peakUsage, providerQuotas, providerUsage, quotaLabel, readReport, tokens, usedText} from '../ai-token-burn-rate@pehar.dev/report.js';
 
 function equal(actual, expected) {
     if (actual !== expected)
@@ -17,9 +17,11 @@ equal(money(1.239), '$1.24');
 equal(money(undefined), 'unavailable');
 equal(tokens(1234), '1.2K');
 equal(tokens(2000000), '2.0M');
+equal(tokens(999949), '999.9K');
+equal(tokens(999999), '1.0M');
+equal(tokens(999999999), '1.0B');
+equal(tokens('5'), 'unavailable');
 const codex = {provider: 'Codex', account: {is_active: true}, metrics: []};
-equal(providerQuota([{provider: 'Claude'}, {provider: 'Codex'}, codex], 'codex'), codex);
-equal(providerQuota([], 'Claude'), null);
 const antigravityPools = [
     {provider: 'Antigravity', account: {id: 'gemini-models', label: 'Gemini Models', is_active: true}, metrics: []},
     {provider: 'Antigravity', account: {id: 'claude-and-gpt-models', label: 'Claude and GPT models', is_active: true}, metrics: []},
@@ -27,6 +29,7 @@ const antigravityPools = [
 equal(providerQuotas([{provider: 'Claude'}, ...antigravityPools], 'Antigravity').length, 1);
 equal(providerQuotas([{provider: 'Claude'}], 'Claude').length, 1);
 equal(providerQuotas([{provider: 'Codex'}, codex], 'Codex').length, 1);
+equal(providerQuotas([{provider: 'Codex'}, codex], 'codex')[0], codex);
 equal(providerQuotas([], 'Antigravity').length, 0);
 const claude = {agent: 'claude', totalCost: 1};
 const antigravity = {agent: 'antigravity', totalCost: 0.14, totalTokens: 286433};
@@ -67,6 +70,7 @@ equal(maxedUntil([{provider: 'Codex', metrics: [
     {used_percent: 100, resets_at: '2026-11-09T00:00:00Z'},
     {used_percent: 100, resets_at: '2026-11-12T00:00:00Z'},
 ]}], ['Codex'], date).toISOString(), '2026-11-12T00:00:00.000Z');
+equal(maxedUntil([{provider: 'Codex', metrics: [{used_percent: 100, resets_at: null}]}], ['Codex'], date), null);
 equal(countdown(80 * 60000), '1h 20m');
 equal(countdown(1000), '1m');
 equal(countdown(51 * 3600000), '2d 3h');

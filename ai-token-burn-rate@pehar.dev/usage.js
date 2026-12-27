@@ -1,13 +1,22 @@
+// SPDX-FileCopyrightText: 2026 Dinko Pehar
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 import Clutter from 'gi://Clutter';
 import St from 'gi://St';
 
+import {WARNING_COLOR} from './bar.js';
 import {burnRate, historySeries, money, providerUsage, tokens, unpricedModels} from './report.js';
 
 const CHART_HEIGHT = 48;
+const COST_COLOR = '#e5a03b';
 const METRICS = [
-    {field: 'cost', title: 'Cost', color: '#e5a03b', format: money},
+    {field: 'cost', title: 'Cost', color: COST_COLOR, format: money},
     {field: 'tokens', title: 'Tokens', color: '#4c8ef7', format: tokens},
 ];
+
+function note(text, style = '') {
+    return new St.Label({text, style: `padding: 4px 12px;${style}`});
+}
 
 function tile(title, usage) {
     const box = new St.BoxLayout({x_expand: true});
@@ -71,53 +80,58 @@ function modelRow(model, peak) {
         width: peak > 0 && model.cost > 0 ? Math.max(1, Math.round(model.cost / peak * 80)) : 0,
         height: 8,
         y_align: Clutter.ActorAlign.CENTER,
-        style: 'background-color: #e5a03b;',
+        style: `background-color: ${COST_COLOR};`,
     }));
     row.add_child(new St.Label({text: model.missingPricing ? 'no price' : money(model.cost), style: 'min-width: 60px; text-align: right;'}));
     return row;
 }
 
-export function usageActors(report, provider, field, days, onMetric, now) {
-    const today = providerUsage(report.today, provider);
-    const month = providerUsage(report.month, provider);
-    const actors = [];
-
+function summaryTiles(today, month) {
     const tiles = new St.BoxLayout({x_expand: true, style: 'spacing: 16px; padding: 4px 12px;'});
     tiles.add_child(tile('Today', today));
     tiles.add_child(tile('This month', month));
-    actors.push(tiles);
+    return tiles;
+}
 
+function rateNote(month, now) {
     const rate = burnRate(month ? month.totalCost : 0, now);
-    if (rate) {
-        actors.push(new St.Label({
-            text: `~${money(rate.daily)}/day  ·  on track for ${money(rate.projected)} this month`,
-            style: 'padding: 4px 12px;',
-        }));
-    }
+    return rate ? [note(`~${money(rate.daily)}/day  ·  on track for ${money(rate.projected)} this month`)] : [];
+}
 
+function unpricedNote(report, provider) {
     const unpriced = unpricedModels([report.month, ...report.daily], provider);
-    if (unpriced.length) {
-        actors.push(new St.Label({
-            text: `Costs are too low: no price for\n${unpriced.join('\n')}`,
-            style: 'padding: 4px 12px; color: #e5a03b;',
-        }));
-    }
+    return unpriced.length
+        ? [note(`Costs are too low: no price for\n${unpriced.join('\n')}`, ` color: ${WARNING_COLOR};`)]
+        : [];
+}
 
-    const history = historySeries(report.daily, provider, now, days);
+function historyActors(history, field, onMetric) {
     const metric = METRICS.find(entry => entry.field === field);
-    const info = new St.Label({style: 'padding: 4px 12px;'});
-    actors.push(toggle(metric, onMetric), info, chart(history, metric, info));
-
+    const info = note('');
     const dates = new St.BoxLayout({x_expand: true, style: 'padding: 4px 12px;'});
     dates.add_child(new St.Label({text: history[0].date.slice(5), x_expand: true}));
     dates.add_child(new St.Label({text: 'Today'}));
-    actors.push(dates);
 
+    const actors = [toggle(metric, onMetric), info, chart(history, metric, info), dates];
     if (history.some(day => day.tokens === null || day.cost === null))
-        actors.push(new St.Label({text: 'Some daily values are unavailable.', style: 'padding: 4px 12px;'}));
+        actors.push(note('Some daily values are unavailable.'));
+    return actors;
+}
 
+function modelRows(today) {
     const models = [...today?.modelBreakdowns ?? []].sort((a, b) => (b.cost || 0) - (a.cost || 0));
     const peak = Math.max(0, ...models.map(model => model.cost || 0));
-    actors.push(...models.map(model => modelRow(model, peak)));
-    return actors;
+    return models.map(model => modelRow(model, peak));
+}
+
+export function usageActors(report, provider, field, days, onMetric, now) {
+    const today = providerUsage(report.today, provider);
+    const month = providerUsage(report.month, provider);
+    return [
+        summaryTiles(today, month),
+        ...rateNote(month, now),
+        ...unpricedNote(report, provider),
+        ...historyActors(historySeries(report.daily, provider, now, days), field, onMetric),
+        ...modelRows(today),
+    ];
 }

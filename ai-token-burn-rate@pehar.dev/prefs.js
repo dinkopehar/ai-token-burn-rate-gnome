@@ -1,51 +1,54 @@
+// SPDX-FileCopyrightText: 2026 Dinko Pehar
+// SPDX-License-Identifier: GPL-2.0-or-later
+
 import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
 import Gtk from 'gi://Gtk';
 
 import {ExtensionPreferences} from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
+import {PROVIDERS} from './report.js';
+
+function switchRow(settings, key, title, subtitle = '') {
+    const row = new Adw.SwitchRow({title, subtitle});
+    settings.bind(key, row, 'active', Gio.SettingsBindFlags.DEFAULT);
+    return row;
+}
+
+function choiceRow(title, labels, values, current, onChange) {
+    const row = new Adw.ComboRow({
+        title,
+        model: Gtk.StringList.new(labels),
+        selected: values.indexOf(current),
+    });
+    row.connect('notify::selected', () => onChange(values[row.selected]));
+    return row;
+}
+
+function group(properties, rows) {
+    const box = new Adw.PreferencesGroup(properties);
+    rows.forEach(row => box.add(row));
+    return box;
+}
+
 export default class AITokenBurnRatePreferences extends ExtensionPreferences {
     fillPreferencesWindow(window) {
         const settings = this.getSettings();
-        const group = new Adw.PreferencesGroup({
+        const page = new Adw.PreferencesPage();
+        page.add(group({
             title: 'Providers',
             description: 'Hidden providers have no tab and are left out of the panel.',
-        });
-        for (const provider of ['Codex', 'Claude', 'Antigravity']) {
-            const row = new Adw.SwitchRow({title: provider});
-            settings.bind(`show-${provider.toLowerCase()}`, row, 'active', Gio.SettingsBindFlags.DEFAULT);
-            group.add(row);
-        }
-        const page = new Adw.PreferencesPage();
-        page.add(group);
-
-        const values = ['icons', 'names', 'both'];
-        const label = new Adw.ComboRow({
-            title: 'Label providers with',
-            model: Gtk.StringList.new(['Icons', 'Names', 'Icons and names']),
-            selected: values.indexOf(settings.get_string('panel-label')),
-        });
-        label.connect('notify::selected', () => settings.set_string('panel-label', values[label.selected]));
-        const panel = new Adw.PreferencesGroup({title: 'Panel'});
-        panel.add(label);
-        const color = new Adw.SwitchRow({title: 'Colored provider icons', subtitle: 'In the panel and the menu tabs'});
-        settings.bind('color-icons', color, 'active', Gio.SettingsBindFlags.DEFAULT);
-        panel.add(color);
-        const price = new Adw.SwitchRow({title: 'Combined cost', subtitle: "Today's estimated cost across all local usage"});
-        settings.bind('show-cost', price, 'active', Gio.SettingsBindFlags.DEFAULT);
-        panel.add(price);
-        page.add(panel);
-
-        const days = [7, 14, 30];
-        const range = new Adw.ComboRow({
-            title: 'Chart days',
-            model: Gtk.StringList.new(days.map(String)),
-            selected: days.indexOf(settings.get_int('chart-days')),
-        });
-        range.connect('notify::selected', () => settings.set_int('chart-days', days[range.selected]));
-        const chart = new Adw.PreferencesGroup({title: 'Chart'});
-        chart.add(range);
-        page.add(chart);
+        }, PROVIDERS.map(provider => switchRow(settings, `show-${provider.toLowerCase()}`, provider))));
+        page.add(group({title: 'Panel'}, [
+            choiceRow('Label providers with', ['Icons', 'Names', 'Icons and names'], ['icons', 'names', 'both'],
+                settings.get_string('panel-label'), value => settings.set_string('panel-label', value)),
+            switchRow(settings, 'color-icons', 'Colored provider icons', 'In the panel and the menu tabs'),
+            switchRow(settings, 'show-cost', 'Combined cost', "Today's estimated cost across all local usage"),
+        ]));
+        page.add(group({title: 'Chart'}, [
+            choiceRow('Chart days', ['7', '14', '30'], [7, 14, 30],
+                settings.get_int('chart-days'), value => settings.set_int('chart-days', value)),
+        ]));
         window.add(page);
     }
 }

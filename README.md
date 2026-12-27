@@ -7,7 +7,7 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/GNOME_Shell-45_to_51-4a86cf?logo=gnome&logoColor=white" alt="GNOME Shell 45 to 51">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3da639" alt="MIT license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0--or--later-3da639" alt="GPL-2.0-or-later license"></a>
 </p>
 
 <p align="center">
@@ -113,7 +113,7 @@ The extension makes no network requests itself. It runs two tools on your machin
 
 | Message | Try |
 | --- | --- |
-| `could not be started` | Check that `ccusage` and `tokscale` are installed. The extension looks in mise, `~/.local/bin` and GNOME Shell's own `PATH`, which can differ from your terminal's. |
+| `could not be started` | Check that `ccusage` and `tokscale` are installed. The extension looks in the usual npm, pnpm and Bun folders (`~/.local/bin`, `~/.npm-global/bin`, `~/.local/share/pnpm`, `~/.bun/bin`), then GNOME Shell's own `PATH`, which can differ from your terminal's. If they are somewhere else, link `ccusage`, `tokscale` and `node` into `~/.local/bin`. |
 | `ccusage could not load data` | Update ccusage, then run `ccusage daily --json --by-agent --sections daily,monthly`. |
 | `tokscale could not load data` | Check your connection, then run `tokscale usage --json`. |
 | `Quota unavailable` | Sign in to that provider again, then run `tokscale usage`. |
@@ -126,6 +126,7 @@ After changing the code, log out and back in to load it.
 
 ```sh
 gjs -m tests/report.test.js   # unit tests
+gjs -m tests/process.test.js  # runs, stops and times out real commands
 gjs -m tests/live-report.js   # checks real ccusage output
 gjs -m tests/live-quota.js    # checks real Tokscale output, needs all three providers signed in
 ```
@@ -147,4 +148,4 @@ Product names and logos are trademarks of their owners. This project is not affi
 
 ## License
 
-[MIT](LICENSE). Icons keep their own terms, listed above.
+[GPL-2.0-or-later](LICENSE). Icons keep their own terms, listed above.

@@ -1,3 +1,8 @@
+// SPDX-FileCopyrightText: 2026 Dinko Pehar
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+export const PROVIDERS = ['Codex', 'Claude', 'Antigravity'];
+
 export function localDate(date) {
     const pad = value => String(value).padStart(2, '0');
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -25,6 +30,9 @@ export function historyStart(date, days) {
     return chartStart < monthStart ? chartStart : monthStart;
 }
 
+// Null marks a value ccusage reported but that can't be used.
+const amount = value => Number.isFinite(value) ? Math.max(0, value) : null;
+
 export function historySeries(daily, provider, date, days) {
     const rows = new Map(daily.map(row => [row.period, row]));
     return Array.from({length: days}, (_, index) => {
@@ -32,8 +40,8 @@ export function historySeries(daily, provider, date, days) {
         const usage = providerUsage(rows.get(day), provider);
         return {
             date: day,
-            tokens: !usage ? 0 : Number.isFinite(usage.totalTokens) ? Math.max(0, usage.totalTokens) : null,
-            cost: !usage ? 0 : Number.isFinite(usage.totalCost) ? Math.max(0, usage.totalCost) : null,
+            tokens: usage ? amount(usage.totalTokens) : 0,
+            cost: usage ? amount(usage.totalCost) : 0,
         };
     });
 }
@@ -48,10 +56,6 @@ export function providerQuotas(data, provider) {
         return [];
     const active = matches.filter(entry => entry.account?.is_active);
     return active.length ? active : [matches[0]];
-}
-
-export function providerQuota(data, provider) {
-    return providerQuotas(data, provider)[0] ?? null;
 }
 
 export function providerUsage(row, provider) {
@@ -88,7 +92,7 @@ export function peakUsage(data, providers, now) {
 // When the last of the used-up limits resets, or null if none is used up.
 export function maxedUntil(data, providers, now) {
     const resets = currentMetrics(data, providers, now)
-        .filter(metric => metric.used_percent >= 100)
+        .filter(metric => metric.used_percent >= 100 && metric.resets_at)
         .map(metric => new Date(metric.resets_at).getTime())
         .filter(Number.isFinite);
     return resets.length ? new Date(Math.max(...resets)) : null;
@@ -120,15 +124,16 @@ export function burnRate(monthCost, now) {
 }
 
 export function money(value) {
-    return typeof value === 'number' && Number.isFinite(value) ? `$${value.toFixed(2)}` : 'unavailable';
+    return Number.isFinite(value) ? `$${value.toFixed(2)}` : 'unavailable';
 }
 
 export function tokens(value) {
-    if (typeof value !== 'number' || !Number.isFinite(value))
+    if (!Number.isFinite(value))
         return 'unavailable';
-    if (value >= 1e9)
+    // Each unit starts where the one below would round up to 1000.0.
+    if (value >= 999.95e6)
         return `${(value / 1e9).toFixed(1)}B`;
-    if (value >= 1e6)
+    if (value >= 999.95e3)
         return `${(value / 1e6).toFixed(1)}M`;
     if (value >= 1e3)
         return `${(value / 1e3).toFixed(1)}K`;
