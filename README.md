@@ -17,7 +17,7 @@
   <a href="#reading-the-panel">Reading the panel</a> ·
   <a href="#settings">Settings</a> ·
   <a href="#privacy">Privacy</a> ·
-  <a href="#troubleshooting">Troubleshooting</a>
+  <a href="docs/troubleshooting.md">Troubleshooting</a>
 </p>
 
 <p align="center">
@@ -104,41 +104,12 @@ The extension makes no network requests itself. It runs two tools on your machin
 - **ccusage** reads your local logs and downloads model prices. It sends no usage data.
 - **Tokscale** uses your existing provider credentials to ask provider services for your limits. It checks every provider enabled in Tokscale, not only the three shown here.
 
-## Good to know
+## More
 
-- Costs are estimates from API list prices, not a bill or your subscription price.
-- Models without a known price count as $0. The menu names them.
-- With several Codex accounts, only the active one is shown.
-- For Antigravity, only the Gemini limits are shown, not the Claude and GPT ones.
-
-## Troubleshooting
-
-| Message | Try |
-| --- | --- |
-| `could not be started` | Check that `ccusage` and `tokscale` are installed. The extension looks in the usual npm, pnpm and Bun folders (`~/.local/bin`, `~/.npm-global/bin`, `~/.local/share/pnpm`, `~/.bun/bin`), then GNOME Shell's own `PATH`, which can differ from your terminal's. If they are somewhere else, link `ccusage`, `tokscale` and `node` into `~/.local/bin`. |
-| `ccusage could not load data` | Update ccusage, then run `ccusage daily --json --by-agent --sections daily,monthly`. |
-| `tokscale could not load data` | Check your connection, then run `tokscale usage --json`. |
-| `Quota unavailable` | Sign in to that provider again, then run `tokscale usage`. |
-
-Commands that take longer than 60 seconds are stopped and reported as failed.
-
-## Development
-
-After changing the code, log out and back in to load it.
-
-```sh
-gjs -m tests/report.test.js   # unit tests
-gjs -m tests/process.test.js  # runs, stops and times out real commands
-gjs -m tests/live-report.js   # checks real ccusage output
-gjs -m tests/live-quota.js    # checks real Tokscale output, needs all three providers signed in
-```
-
-## Uninstall
-
-```sh
-gnome-extensions disable ai-token-burn-rate@pehar.dev
-unlink ~/.local/share/gnome-shell/extensions/ai-token-burn-rate@pehar.dev
-```
+- [Good to know](docs/good-to-know.md): how costs are estimated and which accounts are shown
+- [Troubleshooting](docs/troubleshooting.md): what each error message means
+- [Uninstall](docs/uninstall.md)
+- [Development](CONTRIBUTING.md): running the tests
 
 ## Credits
 
