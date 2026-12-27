@@ -9,15 +9,14 @@
 
 <p align="center">
   <a href="#install"><img src=".github/assets/badge-gnome.svg" alt="GNOME Shell 45 to 51"></a>
-  <a href="LICENSE"><img src=".github/assets/badge-license.svg" alt="GPL-2.0-or-later license"></a>
 </p>
 
 <p align="center">
   <a href="#install">Install</a> ·
   <a href="#reading-the-panel">Reading the panel</a> ·
-  <a href="#settings">Settings</a> ·
-  <a href="#privacy">Privacy</a> ·
-  <a href="docs/troubleshooting.md">Troubleshooting</a>
+  <a href=".github/docs/settings.md">Settings</a> ·
+  <a href=".github/docs/privacy.md">Privacy</a> ·
+  <a href=".github/docs/troubleshooting.md">Troubleshooting</a>
 </p>
 
 <p align="center">
@@ -83,42 +82,19 @@ Keep the cloned folder: the extension runs from it.
 
 Data refreshes every five minutes, when you open the menu with data over a minute old, and when you click **Refresh now**.
 
-## Settings
-
-Open the menu and choose **Settings**.
-
-| Setting | Options | Default |
-| --- | --- | --- |
-| Providers | Codex, Claude, Antigravity | All shown |
-| Label providers with | Icons, names, or both | Icons |
-| Colored provider icons | On or off | Off |
-| Combined cost | On or off | On |
-| Chart days | 7, 14 or 30 | 14 |
-
-Hiding a provider doesn't remove its usage from the combined cost.
-
-## Privacy
-
-The extension makes no network requests itself. It runs two tools on your machine:
-
-- **ccusage** reads your local logs and downloads model prices. It sends no usage data.
-- **Tokscale** uses your existing provider credentials to ask provider services for your limits. It checks every provider enabled in Tokscale, not only the three shown here.
-
 ## More
 
-- [Good to know](docs/good-to-know.md): how costs are estimated and which accounts are shown
-- [Troubleshooting](docs/troubleshooting.md): what each error message means
-- [Uninstall](docs/uninstall.md)
+- [Settings](.github/docs/settings.md): choose providers, panel labels, icon colors and chart length
+- [Privacy](.github/docs/privacy.md): what ccusage and Tokscale read and send
+- [Good to know](.github/docs/good-to-know.md): how costs are estimated and which accounts are shown
+- [Troubleshooting](.github/docs/troubleshooting.md): what each error message means
+- [Uninstall](.github/docs/uninstall.md)
 - [Development](CONTRIBUTING.md): running the tests
 
 ## Credits
 
 Inspired by [CodexBar](https://github.com/steipete/CodexBar) for macOS.
 
-Icons: [Claude](https://github.com/simple-icons/simple-icons/blob/develop/icons/claude.svg) and [Google Gemini](https://github.com/simple-icons/simple-icons/blob/develop/icons/googlegemini.svg) (used for Antigravity) from Simple Icons, and [OpenAI](https://github.com/homarr-labs/dashboard-icons/blob/main/svg/openai.svg) (used for Codex) from Dashboard Icons, under [Apache-2.0](ai-token-burn-rate@pehar.dev/icons/LICENSE-dashboard-icons).
+Icons: [Claude](https://github.com/simple-icons/simple-icons/blob/develop/icons/claude.svg) and [Google Gemini](https://github.com/simple-icons/simple-icons/blob/develop/icons/googlegemini.svg) (used for Antigravity) from Simple Icons, and [OpenAI](https://github.com/homarr-labs/dashboard-icons/blob/main/svg/openai.svg) (used for Codex) from Dashboard Icons, under Apache-2.0.
 
 Product names and logos are trademarks of their owners. This project is not affiliated with or endorsed by OpenAI, Anthropic or Google.
-
-## License
-
-[GPL-2.0-or-later](LICENSE). Icons keep their own terms, listed above.
