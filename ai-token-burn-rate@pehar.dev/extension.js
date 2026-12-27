@@ -41,7 +41,7 @@ export default class AITokenBurnRateExtension extends Extension {
         this._button = new PanelMenu.Button(0.0, 'AI Token Burn Rate', false);
         this._panel = new St.BoxLayout({style_class: 'panel-status-menu-box'});
         this._button.add_child(this._panel);
-        this._button.menu.connect('open-state-changed', (_, open) => {
+        this._menuId = this._button.menu.connect('open-state-changed', (_, open) => {
             if (open && Date.now() - this._refreshedAt > 60000)
                 this._refresh();
         });
@@ -70,9 +70,12 @@ export default class AITokenBurnRateExtension extends Extension {
         this._settingsId = null;
         this._stop(this._report);
         this._stop(this._quota);
+        this._button.menu.disconnect(this._menuId);
+        this._menuId = null;
+        this._panel.destroy();
+        this._panel = null;
         this._button.destroy();
         this._button = null;
-        this._panel = null;
         this._refreshedAt = null;
         this._contentActors = null;
         this._report = null;
