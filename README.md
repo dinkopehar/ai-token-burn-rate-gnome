@@ -8,8 +8,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/GNOME_Shell-45_to_51-4a86cf?logo=gnome&logoColor=white" alt="GNOME Shell 45 to 51">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--2.0--or--later-3da639" alt="GPL-2.0-or-later license"></a>
+  <a href="#install"><img src=".github/assets/badge-gnome.svg" alt="GNOME Shell 45 to 51"></a>
+  <a href="LICENSE"><img src=".github/assets/badge-license.svg" alt="GPL-2.0-or-later license"></a>
 </p>
 
 <p align="center">
