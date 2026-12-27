@@ -1,3 +1,5 @@
+<p align="center"><img src=".github/assets/icon.svg" width="112" height="112" alt=""></p>
+
 <h1 align="center">AI Token Burn Rate</h1>
 
 <p align="center">

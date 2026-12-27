@@ -184,8 +184,10 @@ export default class AITokenBurnRateExtension extends Extension {
             this._panel.add_child(new St.Label({text: cost, y_align: Clutter.ActorAlign.CENTER}));
         }
         // With everything switched off the menu still needs something to click.
-        if (!this._panel.get_n_children())
-            this._panel.add_child(new St.Icon({icon_name: 'utilities-system-monitor-symbolic', style_class: 'system-status-icon'}));
+        if (!this._panel.get_n_children()) {
+            const file = this.dir.get_child('icons').get_child('burn-rate-symbolic.svg');
+            this._panel.add_child(new St.Icon({gicon: new Gio.FileIcon({file}), style_class: 'system-status-icon'}));
+        }
     }
 
     _icon(provider, styleClass) {

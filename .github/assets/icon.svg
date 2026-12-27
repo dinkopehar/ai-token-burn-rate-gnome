@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="cool" gradientUnits="userSpaceOnUse" x1="21" y1="94" x2="21" y2="53">
+      <stop stop-color="#4c8ef7"/>
+      <stop offset="1" stop-color="#78baff"/>
+    </linearGradient>
+    <linearGradient id="heat" gradientUnits="userSpaceOnUse" x1="28" y1="44" x2="106" y2="44">
+      <stop stop-color="#78baff"/>
+      <stop offset=".45" stop-color="#e5a03b"/>
+      <stop offset="1" stop-color="#ff6b6b"/>
+    </linearGradient>
+  </defs>
+  <rect width="128" height="128" rx="28" fill="#2b2b30"/>
+  <g fill="none" stroke-width="12" stroke-linecap="round">
+    <path stroke="#55555f" d="M105.69 42.56 A46 46 0 0 1 96.53 94.53"/>
+    <path stroke="url(#cool)" d="M31.47 94.53 A46 46 0 0 1 21.5 44.4"/>
+    <path stroke="url(#heat)" d="M20.77 46.27 A46 46 0 0 1 106.5 44.4"/>
+  </g>
+  <path fill="#e5a03b" d="M59 36 C64 57 39 63 39 82 A25 25 0 0 0 89 82 Q89 69 79 57 Q79 68 68 73 C74 56 70 45 59 36Z"/>
+</svg>
