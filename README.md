@@ -12,6 +12,10 @@
 </p>
 
 <p align="center">
+  <a href="https://extensions.gnome.org/extension/12530/ai-token-burn-rate/"><img src=".github/assets/get-it-on-ego.svg" height="100" alt="Get it on GNOME Extensions"></a>
+</p>
+
+<p align="center">
   <a href="#install">Install</a> ·
   <a href="#reading-the-panel">Reading the panel</a> ·
   <a href=".github/docs/settings.md">Settings</a> ·
@@ -51,7 +55,14 @@ npm install -g ccusage tokscale
 | [ccusage](https://github.com/ccusage/ccusage) | Tokens and estimated costs, from local logs |
 | [Tokscale](https://github.com/junhoyeo/tokscale) | Subscription limits and reset times |
 
-**2. Get the extension**
+**2. Install the extension**
+
+Get it from [GNOME Extensions](https://extensions.gnome.org/extension/12530/ai-token-burn-rate/) and turn it on.
+
+If that page isn't available yet, install from source instead.
+
+<details>
+<summary><strong>Install from source</strong></summary>
 
 ```sh
 git clone https://github.com/dinkopehar/ai-token-burn-rate-gnome
@@ -61,13 +72,15 @@ mkdir -p ~/.local/share/gnome-shell/extensions
 ln -s "$PWD/ai-token-burn-rate@pehar.dev" ~/.local/share/gnome-shell/extensions/
 ```
 
-**3. Log out and back in**, so GNOME finds it, then turn it on:
+Log out and back in, so GNOME finds it, then turn it on:
 
 ```sh
 gnome-extensions enable ai-token-burn-rate@pehar.dev
 ```
 
 Keep the cloned folder: the extension runs from it.
+
+</details>
 
 ## Reading the panel
 
